@@ -1,0 +1,14 @@
+# Dependency Node.js
+node_modules/
+
+# File konfigurasi rahasia (JWT_SECRET, dll)
+.env
+.env.*
+
+# Folder database lokal PGlite (Sangat penting agar data user tidak bocor)
+pgdata/
+
+# File log & sampah sistem operasi
+npm-debug.log*
+.DS_Store
+Thumbs.db
