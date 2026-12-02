@@ -44,7 +44,7 @@ router.post('/register', authLimiter, async (req, res) => {
     if (cleanUsername.length < 3 || cleanUsername.length > 100) {
       return res.status(400).json({ error: 'Username atau email harus 3–100 karakter' });
     }
-    if (!/^[a-zA-Z0-9._+-@]+$/.test(cleanUsername)) {
+    if (!/^[a-zA-Z0-9._+@-]+$/.test(cleanUsername)) {
       return res.status(400).json({ error: 'Format username atau email tidak valid' });
     }
     if (password.length < 8) {
@@ -91,7 +91,7 @@ router.post('/login', authLimiter, async (req, res) => {
       [username.trim().toLowerCase()]
     );
 
-    const user = result.rows || null;
+    const user = result.rows[0] || null;
 
     // Selalu jalankan bcrypt.compare() meskipun user null agar waktu respons konstan
     const hashToCompare = user ? user.password : DUMMY_HASH;

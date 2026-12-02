@@ -16,4 +16,13 @@ const urlLimiter = rateLimit({
   message: { error: 'Batas pembuatan/perubahan link tercapai. Coba lagi nanti.' }
 });
 
-module.exports = { authLimiter, urlLimiter };
+// Limiter baru khusus untuk rute redirect (GET /:code)
+const redirectLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 menit
+  max: 120, // Maksimal 120 klik per menit per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: '<h1>429 - Terlalu banyak permintaan</h1><p>Silakan coba beberapa saat lagi.</p>'
+});
+
+module.exports = { authLimiter, urlLimiter, redirectLimiter };

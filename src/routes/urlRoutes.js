@@ -2,10 +2,41 @@ const express = require('express');
 const { nanoid } = require('nanoid');
 const { db } = require('../config/db');
 const { requireAuthAPI } = require('../middlewares/auth');
-const { urlLimiter } = require('../middlewares/limiter');
+const { urlLimiter, redirectLimiter } = require('../middlewares/limiter');
 const { validateAndNormalizeUrl } = require('../utils/validator');
 
 const router = express.Router();
+const clickBuffer = new Map();
+
+// Fungsi untuk menyimpan akumulasi klik ke PGlite sekaligus (1 query untuk semua link)
+async function flushClicks() {
+  if (clickBuffer.size === 0) return;
+
+  const entries = Array.from(clickBuffer.entries());
+  clickBuffer.clear();
+
+  const codes = entries.map(([code]) => code);
+  const counts = entries.map(([, count]) => count);
+
+  try {
+    await db.query(
+      `UPDATE urls AS u
+       SET clicks = u.clicks + v.inc
+       FROM unnest($1::text[], $2::int[]) AS v(code, inc)
+       WHERE u.short_code = v.code`,
+      [codes, counts]
+    );
+  } catch (err) {
+    console.error('Gagal flush clicks:', err);
+    // Kembalikan ke buffer jika gagal agar data klik tidak hilang
+    for (const [code, count] of entries) {
+      clickBuffer.set(code, (clickBuffer.get(code) || 0) + count);
+    }
+  }
+}
+
+// Jalankan flush otomatis setiap 15 detik
+const flushInterval = setInterval(flushClicks, 15000);
 
 // API CRUD URL
 router.post('/api/shorten', requireAuthAPI, urlLimiter, async (req, res) => {
@@ -13,26 +44,68 @@ router.post('/api/shorten', requireAuthAPI, urlLimiter, async (req, res) => {
     const validUrl = validateAndNormalizeUrl(req.body.originalUrl);
     if (!validUrl) return res.status(400).json({ error: 'Format URL tidak valid atau tidak diizinkan' });
 
-    const shortCode = nanoid(6);
-    await db.query(
-      'INSERT INTO urls (short_code, original_url, user_id) VALUES ($1, $2, $3)',
-      [shortCode, validUrl, req.user.id]
-    );
+    const query = `
+      WITH user_quota AS (
+        SELECT max_links FROM users WHERE id = $3
+      ),
+      current_usage AS (
+        SELECT COUNT(*)::int AS total FROM urls WHERE user_id = $3
+      )
+      INSERT INTO urls (short_code, original_url, user_id)
+      SELECT $1, $2, $3
+      FROM user_quota, current_usage
+      WHERE user_quota.max_links IS NULL 
+         OR user_quota.max_links < 0 
+         OR current_usage.total < user_quota.max_links
+      RETURNING short_code;
+    `;
 
-    res.json({ shortUrl: `http://${req.headers.host}/${shortCode}`, shortCode });
+    // Mekanisme Auto-Retry maksimal 3x jika short_code bentrok (Error 23505)
+    let result;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const shortCode = nanoid(6);
+        result = await db.query(query, [shortCode, validUrl, req.user.id]);
+        break; // Berhasil, keluar dari loop
+      } catch (err) {
+        if (err.code === '23505' && attempt < 3) continue; // Bentrok, ulangi dengan nanoid baru
+        throw err; // Error lain atau sudah 3x gagal
+      }
+    }
+
+    if (result.rowCount === 0) {
+      return res.status(403).json({ error: 'Kuota link penuh. Hapus link lama untuk membuat baru.' });
+    }
+
+    res.json({ 
+      shortUrl: `http://${req.headers.host}/${result.rows[0].short_code}`, 
+      shortCode: result.rows[0].short_code 
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Gagal menyimpan link' });
   }
 });
 
+
 router.get('/api/my-urls', requireAuthAPI, async (req, res) => {
   try {
-    const result = await db.query(
-      'SELECT id, short_code, original_url, clicks, is_active FROM urls WHERE user_id = $1 ORDER BY id DESC',
-      [req.user.id]
-    );
-    res.json(result.rows);
+    const [urlsResult, userResult] = await Promise.all([
+      db.query(
+        'SELECT id, short_code, original_url, clicks, is_active FROM urls WHERE user_id = $1 ORDER BY id DESC',
+        [req.user.id]
+      ),
+      db.query(
+        'SELECT max_links FROM users WHERE id = $1',
+        [req.user.id]
+      )
+    ]);
+
+    const maxLinks = userResult.rows[0]?.max_links ?? 10;
+    res.json({
+      urls: urlsResult.rows,
+      maxLinks
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Gagal mengambil daftar link' });
@@ -72,6 +145,7 @@ router.put('/api/urls/:id', requireAuthAPI, urlLimiter, async (req, res) => {
 
 router.delete('/api/urls/:id', requireAuthAPI, async (req, res) => {
   try {
+    // Karena hard delete, kuota user otomatis berkurang tanpa perlu logic tambahan
     const result = await db.query(
       'DELETE FROM urls WHERE id = $1 AND user_id = $2 RETURNING id',
       [req.params.id, req.user.id]
@@ -84,7 +158,7 @@ router.delete('/api/urls/:id', requireAuthAPI, async (req, res) => {
   }
 });
 
-router.get('/:code', async (req, res) => {
+router.get('/:code', redirectLimiter, async (req, res) => {
   try {
     const { code } = req.params;
     if (code === 'favicon.ico') return res.status(204).end();
@@ -95,7 +169,9 @@ router.get('/:code', async (req, res) => {
     const urlData = check.rows[0];
     if (!urlData.is_active) return res.status(410).send('<h1>410 - Link telah dinonaktifkan</h1>');
 
-    await db.query('UPDATE urls SET clicks = clicks + 1 WHERE short_code = $1', [code]);
+    // Catat klik ke memori (instan, tanpa membebani disk PGlite)
+    clickBuffer.set(code, (clickBuffer.get(code) || 0) + 1);
+
     return res.redirect(302, urlData.original_url);
   } catch (err) {
     console.error(err);
@@ -103,4 +179,5 @@ router.get('/:code', async (req, res) => {
   }
 });
 
-module.exports = router;
+// Export flushClicks & flushInterval agar bisa dipanggil saat server mati
+module.exports = { router, flushClicks, flushInterval };

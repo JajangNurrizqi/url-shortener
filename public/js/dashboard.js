@@ -1,4 +1,5 @@
 import { Dialog } from 'https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.1/dist/js/bootstrap.bundle.min.js';
+let isQuotaFull = false;
 
 // 1. Cek Sesi Login
 async function checkAuth() {
@@ -19,6 +20,8 @@ async function checkAuth() {
 // 2. Pendekkan URL
 async function handleShorten(e) {
   e.preventDefault();
+  if (isQuotaFull) return;
+
   const urlInput = document.getElementById('urlInput');
   const shortenBtn = document.getElementById('shortenBtn');
   const resultDiv = document.getElementById('result');
@@ -50,7 +53,7 @@ async function handleShorten(e) {
       resultDiv.append(label, link);
 
       urlInput.value = '';
-      loadMyUrls();
+      await loadMyUrls();
     } else {
       const errSpan = document.createElement('span');
       errSpan.className = 'fg-danger';
@@ -60,16 +63,42 @@ async function handleShorten(e) {
   } catch {
     resultDiv.textContent = 'Terjadi kesalahan koneksi';
   } finally {
-    shortenBtn.disabled = false;
+    // Hanya aktifkan kembali tombol jika kuota belum penuh
+    shortenBtn.disabled = isQuotaFull;
   }
 }
 
 // 3. Muat Daftar URL
 async function loadMyUrls() {
   const tbody = document.getElementById('urlList');
+  const quotaBadge = document.getElementById('quotaBadge');
+  const urlInput = document.getElementById('urlInput');
+  const shortenBtn = document.getElementById('shortenBtn');
+
   try {
     const res = await fetch('/api/my-urls', { credentials: 'same-origin' });
-    const urls = await res.json();
+    const data = await res.json();
+
+    const urls = data.urls || [];
+    const maxLinks = data.maxLinks;
+    const usedCount = urls.length;
+
+    // Update Tampilan & Status Kuota
+    if (maxLinks === null || maxLinks < 0) {
+      isQuotaFull = false;
+      quotaBadge.className = 'badge theme-info';
+      quotaBadge.textContent = `Terpakai: ${usedCount} (Unlimited)`;
+    } else {
+      isQuotaFull = usedCount >= maxLinks;
+      quotaBadge.className = `badge ${isQuotaFull ? 'theme-danger' : 'theme-primary'}`;
+      quotaBadge.textContent = `Kuota Link: ${usedCount} / ${maxLinks}`;
+    }
+
+    urlInput.disabled = isQuotaFull;
+    shortenBtn.disabled = isQuotaFull;
+    urlInput.placeholder = isQuotaFull
+      ? 'Kuota link penuh. Hapus link lama untuk membuat baru.'
+      : 'Masukkan link panjang (contoh: https://google.com)';
 
     tbody.innerHTML = '';
     if (!urls.length) {
@@ -114,7 +143,7 @@ async function loadMyUrls() {
       badgeStatus.textContent = u.is_active ? 'Aktif' : 'Nonaktif';
       tdStatus.appendChild(badgeStatus);
 
-      // Kolom Aksi (Menggunakan class btn-solid theme-* bawaan Bootstrap v6)
+      // Kolom Aksi
       const tdAction = document.createElement('td');
       tdAction.className = 'text-end text-nowrap';
 
