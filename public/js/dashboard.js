@@ -80,18 +80,44 @@ async function loadMyUrls() {
     const data = await res.json();
 
     const urls = data.urls || [];
-    const maxLinks = data.maxLinks;
-    const usedCount = urls.length;
+    const profile = data.profile || {};
+    const stats = data.stats || {};
+    const maxLinks = profile.maxLinks;
 
-    // Update Tampilan & Status Kuota
+    // 1. Update Info Profil User
+    const username = profile.username || 'User';
+    document.getElementById('navUsername').textContent = `${username}`;
+    document.getElementById('profileUsername').textContent = username;
+    document.getElementById('profileAvatar').textContent = username.charAt(0).toUpperCase();
+
+    if (profile.createdAt) {
+      const joinedDate = new Date(profile.createdAt).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+      document.getElementById('profileJoined').textContent = `Bergabung sejak ${joinedDate}`;
+    }
+
+    // 2. Update Kartu Statistik
+    document.getElementById('statTotalLinks').textContent = stats.totalLinks ?? 0;
+    document.getElementById('statActiveLinks').textContent = stats.activeLinks ?? 0;
+    document.getElementById('statTotalClicks').textContent = (stats.totalClicks ?? 0).toLocaleString('id-ID');
+
+    // 3. Update Status Kuota & Form
     if (maxLinks === null || maxLinks < 0) {
       isQuotaFull = false;
       quotaBadge.className = 'badge theme-info';
-      quotaBadge.textContent = `Terpakai: ${usedCount} (Unlimited)`;
+      quotaBadge.textContent = 'Paket Unlimited';
+      document.getElementById('statRemainingQuota').textContent = '∞';
     } else {
-      isQuotaFull = usedCount >= maxLinks;
+      const used = stats.totalLinks ?? 0;
+      const remaining = Math.max(0, maxLinks - used);
+      isQuotaFull = used >= maxLinks;
+
       quotaBadge.className = `badge ${isQuotaFull ? 'theme-danger' : 'theme-primary'}`;
-      quotaBadge.textContent = `Kuota Link: ${usedCount} / ${maxLinks}`;
+      quotaBadge.textContent = `Kuota: ${used} / ${maxLinks}`;
+      document.getElementById('statRemainingQuota').textContent = remaining;
     }
 
     urlInput.disabled = isQuotaFull;
@@ -100,6 +126,7 @@ async function loadMyUrls() {
       ? 'Kuota link penuh. Hapus link lama untuk membuat baru.'
       : 'Masukkan link panjang (contoh: https://google.com)';
 
+    // 4. Render Tabel URL
     tbody.innerHTML = '';
     if (!urls.length) {
       tbody.innerHTML = '<tr><td colspan="5" class="text-center fg-3">Belum ada link dibuat.</td></tr>';
@@ -165,6 +192,23 @@ async function loadMyUrls() {
       tdAction.append(btnEdit, btnToggle, btnDelete);
       tr.append(tdShort, tdOrig, tdClicks, tdStatus, tdAction);
       tbody.appendChild(tr);
+
+      // Tombol Copy
+      const btnCopy = document.createElement('button');
+      btnCopy.type = 'button';
+      btnCopy.className = 'btn btn-sm btn-outline theme-secondary ms-2 py-0 px-2';
+      btnCopy.textContent = 'Copy';
+      btnCopy.addEventListener('click', async () => {
+        const fullUrl = `${window.location.origin}/${u.short_code}`;
+        await navigator.clipboard.writeText(fullUrl);
+        btnCopy.textContent = 'Copied!';
+        btnCopy.className = 'btn btn-sm btn-solid theme-success ms-2 py-0 px-2';
+        setTimeout(() => {
+          btnCopy.textContent = 'Copy';
+          btnCopy.className = 'btn btn-sm btn-outline theme-secondary ms-2 py-0 px-2';
+        }, 1500);
+      });
+      tdShort.appendChild(btnCopy);
     });
   } catch {
     tbody.innerHTML = '<tr><td colspan="5" class="text-center fg-danger">Gagal memuat data.</td></tr>';

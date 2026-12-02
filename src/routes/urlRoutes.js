@@ -41,7 +41,7 @@ const flushInterval = setInterval(flushClicks, 15000);
 // API CRUD URL
 router.post('/api/shorten', requireAuthAPI, urlLimiter, async (req, res) => {
   try {
-    const validUrl = validateAndNormalizeUrl(req.body.originalUrl);
+    const validUrl = validateAndNormalizeUrl(req.body.originalUrl, req.get('host'));
     if (!validUrl) return res.status(400).json({ error: 'Format URL tidak valid atau tidak diizinkan' });
 
     const query = `
@@ -78,7 +78,7 @@ router.post('/api/shorten', requireAuthAPI, urlLimiter, async (req, res) => {
     }
 
     res.json({ 
-      shortUrl: `http://${req.headers.host}/${result.rows[0].short_code}`, 
+      shortUrl: `${req.protocol}://${req.get('host')}/${result.rows[0].short_code}`, 
       shortCode: result.rows[0].short_code 
     });
   } catch (err) {
@@ -96,19 +96,37 @@ router.get('/api/my-urls', requireAuthAPI, async (req, res) => {
         [req.user.id]
       ),
       db.query(
-        'SELECT max_links FROM users WHERE id = $1',
+        'SELECT username, max_links, created_at FROM users WHERE id = $1',
         [req.user.id]
       )
     ]);
 
-    const maxLinks = userResult.rows[0]?.max_links ?? 10;
+    const urls = urlsResult.rows;
+    const user = userResult.rows[0] || {};
+    const maxLinks = user.max_links ?? 10;
+
+    // Hitung statistik link
+    const totalLinks = urls.length;
+    const activeLinks = urls.filter(u => u.is_active).length;
+    const totalClicks = urls.reduce((sum, u) => sum + (u.clicks || 0), 0);
+
     res.json({
-      urls: urlsResult.rows,
-      maxLinks
+      profile: {
+        username: user.username || req.user.username,
+        createdAt: user.created_at,
+        maxLinks
+      },
+      stats: {
+        totalLinks,
+        activeLinks,
+        inactiveLinks: totalLinks - activeLinks,
+        totalClicks
+      },
+      urls
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: 'Gagal mengambil daftar link' });
+    res.status(500).json({ error: 'Gagal mengambil data profil dan daftar link' });
   }
 });
 
@@ -128,7 +146,7 @@ router.patch('/api/urls/:id/toggle', requireAuthAPI, async (req, res) => {
 
 router.put('/api/urls/:id', requireAuthAPI, urlLimiter, async (req, res) => {
   try {
-    const validUrl = validateAndNormalizeUrl(req.body.originalUrl);
+    const validUrl = validateAndNormalizeUrl(req.body.originalUrl, req.get('host'));
     if (!validUrl) return res.status(400).json({ error: 'Format URL baru tidak valid' });
 
     const result = await db.query(

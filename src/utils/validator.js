@@ -1,4 +1,4 @@
-function validateAndNormalizeUrl(inputUrl) {
+function validateAndNormalizeUrl(inputUrl, currentHost = '') {
   if (typeof inputUrl !== 'string') return null;
   let formatted = inputUrl.trim();
   
@@ -11,19 +11,36 @@ function validateAndNormalizeUrl(inputUrl) {
 
   try {
     const parsed = new URL(formatted);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
 
-    const host = parsed.hostname.toLowerCase();
+    // Hanya izinkan HTTP dan HTTPS
+    if (!['http:', 'https:'].includes(parsed.protocol)) return null;
 
-    // Blokir localhost & domain lokal
-    if (host === 'localhost' || host.endsWith('.local') || host === '::1') return null;
+    // Hilangkan kurung siku jika hostname berupa IPv6
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
 
-    // Blokir rentang IPv4 privat & loopback (127.x, 10.x, 172.16-31.x, 192.168.x, 169.254.x, 0.0.0.0)
+    // Blokir localhost, domain lokal, & IPv6 loopback/privat
+    if (
+      host === 'localhost' ||
+      host.endsWith('.local') ||
+      host === '::1' ||
+      host.startsWith('fe80:') ||
+      host.startsWith('fc00:') ||
+      host.startsWith('fd00:')
+    ) {
+      return null;
+    }
+
+    // Cegah self-redirect loop jika domain tujuan sama dengan domain shortener sendiri
+    if (currentHost && host === currentHost.split(':')[0].toLowerCase()) {
+      return null;
+    }
+
+    // Blokir rentang IPv4 privat & loopback
     const privateIpRegex = /^(127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|172\.(1[6-9]|2[0-9]|3[0-1])\.)/;
     if (privateIpRegex.test(host)) return null;
 
-    // Pastikan hostname memiliki minimal satu titik (contoh: google.com)
-    if (!host.includes('.')) return null;
+    // Pastikan hostname memiliki minimal satu titik dan tidak diakhiri titik tunggal
+    if (!host.includes('.') || host.endsWith('.')) return null;
 
     return parsed.href;
   } catch {

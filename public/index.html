@@ -18,18 +18,68 @@
   <nav class="navbar theme-primary theme-contrast mb-5 shadow-sm">
     <div class="container">
       <span class="navbar-brand fw-bold">URL Shortener</span>
-      <button id="logoutBtn" class="btn btn-outline theme-contrast btn-sm">Logout</button>
+      <div class="d-flex align-items-center gap-3">
+        <span id="navUsername" class="fw-semibold small"></span>
+        <button id="logoutBtn" class="btn btn-outline theme-contrast btn-sm">Logout</button>
+      </div>
     </div>
   </nav>
 
   <div class="container" style="max-width: 800px;">
-    <!-- Form Pemendek Link -->
-    <div class="card shadow-sm mb-5">
-      <div class="card-body p-5">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <h4 class="mb-0 fw-bold">Pendekkan Link</h4>
-          <span id="quotaBadge" class="badge theme-secondary">Memuat kuota...</span>
+    <div class="card shadow-sm mb-4">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+          <div class="d-flex align-items-center gap-3">
+            <!-- Avatar Inisial User -->
+            <div id="profileAvatar"
+              class="rounded-circle theme-primary theme-contrast d-flex align-items-center justify-content-center fw-bold fs-4"
+              style="width: 52px; height: 52px;">
+              ?
+            </div>
+            <div>
+              <h5 id="profileUsername" class="mb-1 fw-bold">Memuat profil...</h5>
+              <small id="profileJoined" class="fg-3">Bergabung sejak -</small>
+            </div>
+          </div>
+          <div class="text-end">
+            <span id="quotaBadge" class="badge theme-secondary fs-6">Kuota: - / -</span>
+          </div>
         </div>
+
+        <!-- Grid 4 Statistik Utama -->
+        <div class="row g-3 text-center">
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded border bg-1">
+              <div class="small fg-3 mb-1">Total Link</div>
+              <div id="statTotalLinks" class="fs-4 fw-bold">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded border bg-1">
+              <div class="small fg-3 mb-1">Link Aktif</div>
+              <div id="statActiveLinks" class="fs-4 fw-bold fg-success">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded border bg-1">
+              <div class="small fg-3 mb-1">Total Klik</div>
+              <div id="statTotalClicks" class="fs-4 fw-bold fg-primary">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded border bg-1">
+              <div class="small fg-3 mb-1">Sisa Kuota</div>
+              <div id="statRemainingQuota" class="fs-4 fw-bold">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+        <!-- Form Pemendek Link -->
+    <div class="card shadow-sm mb-5">
+      <div class="card-body p-4 p-md-5">
+        <h4 class="mb-3 fw-bold">Pendekkan Link</h4>
         <form id="shortenForm" class="input-group mb-3">
           <input type="text" id="urlInput" class="form-control"
             placeholder="Masukkan link panjang (contoh: https://google.com)" required />
