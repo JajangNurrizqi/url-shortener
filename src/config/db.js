@@ -8,33 +8,33 @@ const DB_PATH = process.env.DB_PATH || './pgdata';
 // });
 const db = new PGlite(DB_PATH);
 
-async function initDB() {
-  await db.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-        id SERIAL PRIMARY KEY,
-        username VARCHAR(100) UNIQUE NOT NULL,
-        password VARCHAR(255) NOT NULL,
-        max_links INT DEFAULT 10,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    );
+const SCHEMA_SQL = `
+  CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(100) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    max_links INT DEFAULT 10,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
 
-    CREATE TABLE IF NOT EXISTS urls (
-        id SERIAL PRIMARY KEY,
-        short_code VARCHAR(10) UNIQUE NOT NULL,
-        original_url TEXT NOT NULL,
-        clicks INT DEFAULT 0,
-        is_active BOOLEAN DEFAULT TRUE,
-        expires_at TIMESTAMPTZ NULL,
-        user_id INT REFERENCES users(id) ON DELETE SET NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    );
+  CREATE TABLE IF NOT EXISTS urls (
+    id SERIAL PRIMARY KEY,
+    short_code VARCHAR(10) UNIQUE NOT NULL,
+    original_url TEXT NOT NULL,
+    clicks INT DEFAULT 0,
+    is_active BOOLEAN DEFAULT TRUE,
+    expires_at TIMESTAMPTZ NULL,
+    user_id INT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
 
     -- Migrasi aman jika tabel urls sudah ada sebelumnya
-    ALTER TABLE urls ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP NULL;
+  ALTER TABLE urls ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ NULL;
+  CREATE INDEX IF NOT EXISTS idx_urls_user_id ON urls(user_id);
+`;
 
-    CREATE INDEX IF NOT EXISTS idx_urls_user_id ON urls(user_id);
-  `);
-
+async function initDB() {
+  await db.exec(SCHEMA_SQL);
   // Bersihkan sampah data (dead tuples) saat startup
   await db.exec('VACUUM ANALYZE;');
 }

@@ -1,46 +1,38 @@
+const MAX_URL_LENGTH = 2048;
+const ALLOWED_PROTOCOLS = new Set(['http:', 'https:']);
+const PRIVATE_IPV4_REGEX = /^(127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|172\.(1[6-9]|2[0-9]|3[0-1])\.)/;
+const BLOCKED_IPV6_PREFIXES = ['fe80:', 'fc00:', 'fd00:'];
+
+function isBlockedHost(host, currentHost = '') {
+  if (!host || !host.includes('.') || host.endsWith('.')) return true;
+  if (host === 'localhost' || host.endsWith('.local') || host === '::1') return true;
+  if (BLOCKED_IPV6_PREFIXES.some((prefix) => host.startsWith(prefix))) return true;
+  if (PRIVATE_IPV4_REGEX.test(host)) return true;
+
+  if (currentHost) {
+    const normalizedCurrent = currentHost.split(':')[0].toLowerCase();
+    if (host === normalizedCurrent) return true;
+  }
+
+  return false;
+}
+
 function validateAndNormalizeUrl(inputUrl, currentHost = '') {
   if (typeof inputUrl !== 'string') return null;
+
   let formatted = inputUrl.trim();
-  
-  // Batasi panjang maksimal URL (2048 karakter standar browser)
-  if (!formatted || formatted.length > 2048) return null;
+  if (!formatted || formatted.length > MAX_URL_LENGTH) return null;
 
   if (!/^https?:\/\//i.test(formatted)) {
-    formatted = 'https://' + formatted;
+    formatted = `https://${formatted}`;
   }
 
   try {
     const parsed = new URL(formatted);
+    if (!ALLOWED_PROTOCOLS.has(parsed.protocol)) return null;
 
-    // Hanya izinkan HTTP dan HTTPS
-    if (!['http:', 'https:'].includes(parsed.protocol)) return null;
-
-    // Hilangkan kurung siku jika hostname berupa IPv6
     const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-
-    // Blokir localhost, domain lokal, & IPv6 loopback/privat
-    if (
-      host === 'localhost' ||
-      host.endsWith('.local') ||
-      host === '::1' ||
-      host.startsWith('fe80:') ||
-      host.startsWith('fc00:') ||
-      host.startsWith('fd00:')
-    ) {
-      return null;
-    }
-
-    // Cegah self-redirect loop jika domain tujuan sama dengan domain shortener sendiri
-    if (currentHost && host === currentHost.split(':')[0].toLowerCase()) {
-      return null;
-    }
-
-    // Blokir rentang IPv4 privat & loopback
-    const privateIpRegex = /^(127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|172\.(1[6-9]|2[0-9]|3[0-1])\.)/;
-    if (privateIpRegex.test(host)) return null;
-
-    // Pastikan hostname memiliki minimal satu titik dan tidak diakhiri titik tunggal
-    if (!host.includes('.') || host.endsWith('.')) return null;
+    if (isBlockedHost(host, currentHost)) return null;
 
     return parsed.href;
   } catch {

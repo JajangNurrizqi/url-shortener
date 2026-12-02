@@ -1,115 +1,122 @@
 <!DOCTYPE html>
 <html lang="id">
-
+  
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>URL Shortener</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - URL Shortener</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.1/dist/css/bootstrap.min.css" rel="stylesheet"
     integrity="sha384-B/GM4XqrwHnWXNOWMbloTmrYXZg10cakYGmpfsR/bbzQ6JAJI4ihuyADKLnBgrCe" crossorigin="anonymous">
   <script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.1/dist/js/bootstrap.bundle.min.js"
     integrity="sha384-1a/pXj49ZQ1aHEmrJ+gMw1otqoVsYwlEnlD8mIfY2TV03r20Y0CN7uqx1tQogjPL"
     crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/qr-creator@1.0.0/dist/qr-creator.min.js"></script>
-  <script type="module" src="/js/dashboard.js"></script>
 </head>
-
-<body class="bg-1">
-
-  <nav class="navbar theme-primary theme-contrast mb-5 shadow-sm">
-    <div class="container">
-      <span class="navbar-brand fw-bold">URL Shortener</span>
-      <div class="d-flex align-items-center gap-3">
+<body class="bg-2">
+  <!-- Navbar -->
+  <header class="navbar navbar-expand-lg theme-primary theme-contrast border-bottom sticky-top">
+    <nav class="container mx-auto" style="max-width: 1100px;" aria-label="Navigasi Utama">
+      <a class="navbar-brand fw-bold" href="/">URL Shortener</a>
+      <div class="d-flex align-items-center gap-4">
         <span id="navUsername" class="fw-semibold small"></span>
-        <button id="logoutBtn" class="btn btn-outline theme-contrast btn-sm">Logout</button>
+        <button type="button" id="logoutBtn" class="btn btn-sm btn-outline theme-danger">Logout</button>
       </div>
-    </div>
-  </nav>
+    </nav>
+  </header>
 
-  <div class="container" style="max-width: 800px;">
-    <div class="card shadow-sm mb-4">
-      <div class="card-body p-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
-          <div class="d-flex align-items-center gap-3">
-            <!-- Avatar Inisial User -->
-            <div id="profileAvatar"
-              class="rounded-circle theme-primary theme-contrast d-flex align-items-center justify-content-center fw-bold fs-4"
-              style="width: 52px; height: 52px;">
-              ?
+  <main class="container py-6 mx-auto" style="max-width: 1100px;">
+    <div class="d-flex flex-column lg:flex-row gap-6 mb-6 align-items-stretch">
+      <aside class="d-flex flex-column gap-6" style="flex: 5;" aria-label="Profil dan Statistik">
+        <!-- Kartu Profil -->
+        <div class="card shadow-sm">
+          <div class="card-body d-flex flex-row align-items-center gap-4">
+            <div
+              id="profileAvatar"
+              class="avatar avatar-lg theme-primary fw-bold flex-shrink-0"
+              aria-hidden="true"
+            >?</div>
+            <div class="min-w-0">
+              <h2 id="profileUsername" class="h5 mb-1 text-truncate">Memuat profil...</h2>
+              <p id="profileJoined" class="small fg-3 mb-3">Bergabung sejak -</p>
+              <div class="d-flex flex-wrap align-items-center gap-3">
+                <span id="quotaBadge" class="badge theme-primary">Kuota: - / -</span>
+                <button type="button" id="openChangePwdBtn" class="btn btn-sm btn-outline theme-secondary">
+                  Ganti Password
+                </button>
+              </div>
             </div>
-            <div>
-              <h5 id="profileUsername" class="mb-1 fw-bold">Memuat profil...</h5>
-              <small id="profileJoined" class="fg-3">Bergabung sejak -</small>
-            </div>
-          </div>
-          <div class="d-flex align-items-center gap-2">
-            <span id="quotaBadge" class="badge theme-secondary fs-6">Kuota: - / -</span>
-            <button type="button" id="openChangePwdBtn" class="btn btn-sm btn-outline theme-secondary">
-              Ganti Password
-            </button>
           </div>
         </div>
 
-        <!-- Grid 4 Statistik Utama -->
-        <div class="row g-3 text-center">
-          <div class="col-6 col-md-3">
-            <div class="p-3 rounded border bg-1">
-              <div class="small fg-3 mb-1">Total Link</div>
-              <div id="statTotalLinks" class="fs-4 fw-bold">0</div>
-            </div>
-          </div>
-          <div class="col-6 col-md-3">
-            <div class="p-3 rounded border bg-1">
-              <div class="small fg-3 mb-1">Link Aktif</div>
-              <div id="statActiveLinks" class="fs-4 fw-bold fg-success">0</div>
-            </div>
-          </div>
-          <div class="col-6 col-md-3">
-            <div class="p-3 rounded border bg-1">
-              <div class="small fg-3 mb-1">Total Klik</div>
-              <div id="statTotalClicks" class="fs-4 fw-bold fg-primary">0</div>
-            </div>
-          </div>
-          <div class="col-6 col-md-3">
-            <div class="p-3 rounded border bg-1">
-              <div class="small fg-3 mb-1">Sisa Kuota</div>
-              <div id="statRemainingQuota" class="fs-4 fw-bold">0</div>
+        <!-- Kartu Statistik -->
+        <div class="card shadow-sm flex-grow-1">
+          <div class="card-body justify-content-center">
+            <h2 class="h6 fg-3 mb-2">Ringkasan Statistik</h2>
+            <div class="grid grid-cols-2 gap-3 text-center">
+              <div class="p-4 border rounded bg-1">
+                <span class="small fg-3 d-block">Total Link</span>
+                <strong id="statTotalLinks" class="fs-xl">0</strong>
+              </div>
+              <div class="p-4 border rounded bg-1">
+                <span class="small fg-3 d-block">Link Aktif</span>
+                <strong id="statActiveLinks" class="fs-xl fg-success">0</strong>
+              </div>
+              <div class="p-4 border rounded bg-1">
+                <span class="small fg-3 d-block">Total Klik</span>
+                <strong id="statTotalClicks" class="fs-xl fg-primary">0</strong>
+              </div>
+              <div class="p-4 border rounded bg-1">
+                <span class="small fg-3 d-block">Sisa Kuota</span>
+                <strong id="statRemainingQuota" class="fs-xl">0</strong>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </aside>
 
-    <!-- Form Pemendek Link -->
-    <div class="card shadow-sm mb-5">
-      <div class="card-body p-4 p-md-5">
-        <h4 class="mb-3 fw-bold">Pendekkan Link</h4>
-        <form id="shortenForm">
-          <div class="input-group mb-3">
-            <input type="text" id="urlInput" class="form-control"
-              placeholder="Masukkan link panjang (contoh: https://google.com)" required />
-            <button type="submit" id="shortenBtn" class="btn btn-solid theme-primary px-5">Pendekkan</button>
+      <section class="d-flex flex-column" style="flex: 7;" aria-labelledby="shortenHeading">
+        <div class="card h-100 shadow-sm">
+          <div class="card-body justify-content-center">
+            <h2 id="shortenHeading" class="h5 mb-2">Pendekkan Link Baru</h2>
+            <form id="shortenForm" class="d-flex flex-column gap-4">
+              <div>
+                <label for="urlInput" class="form-label small fg-3">URL Asli</label>
+                <input
+                  type="url"
+                  id="urlInput"
+                  class="form-control"
+                  placeholder="https://contoh.com"
+                  required
+                >
+              </div>
+              <div>
+                <label for="expiresInput" class="form-label small fg-3">Waktu Kedaluwarsa (Opsional)</label>
+                <input type="datetime-local" id="expiresInput" class="form-control">
+              </div>
+              <div class="pt-2">
+                <button type="submit" id="shortenBtn" class="btn btn-solid theme-primary w-100">Pendekkan Link</button>
+              </div>
+            </form>
+            <div id="result" class="mt-3 small fw-semibold" aria-live="polite"></div>
           </div>
-          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-            <label for="expiresInput" class="small fg-3 mb-0">Kedaluwarsa (Opsional):</label>
-            <input type="datetime-local" id="expiresInput" class="form-control form-control-sm"
-              style="max-width: 230px;" />
-          </div>
-        </form>
-        <div id="result" class="fw-semibold text-break mt-2"></div>
-      </div>
+        </div>
+      </section>
+
     </div>
-
-
-    <!-- Tabel Riwayat URL -->
-    <div class="card shadow-sm">
-      <div class="card-body p-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <h5 class="mb-0 fw-bold">Daftar Link Saya</h5>
-          <div class="d-flex gap-2">
-            <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="Cari kode atau URL..."
-              style="width: 200px;" />
-            <select id="statusFilter" class="form-select form-select-sm" style="width: 145px;">
+    <section class="card shadow-sm w-100" aria-labelledby="listHeading">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+          <h2 id="listHeading" class="h5 mb-0">Daftar Link Saya</h2>
+          <div class="d-flex flex-wrap gap-3">
+            <input
+              type="search"
+              id="searchInput"
+              class="form-control form-control-sm"
+              placeholder="Cari kode atau URL..."
+              aria-label="Cari link"
+              style="width: 200px;"
+            >
+            <select id="statusFilter" class="form-control form-control-sm" aria-label="Filter status" style="width: 160px;">
               <option value="all">Semua Status</option>
               <option value="active">Aktif</option>
               <option value="inactive">Nonaktif</option>
@@ -122,96 +129,101 @@
           <table class="table table-hover align-middle mb-0">
             <thead>
               <tr>
-                <th>Short Link</th>
-                <th>URL Asli</th>
-                <th class="text-center">Klik</th>
-                <th class="text-center">Status</th>
-                <th class="text-end">Aksi</th>
+                <th scope="col">Short Link</th>
+                <th scope="col">URL Asli</th>
+                <th scope="col" class="text-center">Klik</th>
+                <th scope="col" class="text-center">Status</th>
+                <th scope="col" class="text-end">Aksi</th>
               </tr>
             </thead>
             <tbody id="urlList">
               <tr>
-                <td colspan="5" class="text-center fg-3">Memuat data...</td>
+                <td colspan="5" class="text-center fg-3 py-5">Memuat data...</td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
-  <!-- Dialog Edit URL (Tambahkan input editExpiresAt) -->
-  <dialog id="editModal" class="dialog">
-    <div class="dialog-content">
-      <div class="dialog-header">
-        <h5 class="dialog-title">Edit URL</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+  <!-- Dialog Edit URL -->
+  <dialog id="editModal" class="dialog" aria-labelledby="editModalLabel">
+    <div class="dialog-header">
+      <h3 id="editModalLabel" class="dialog-title">Edit URL</h3>
+      <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Tutup"></button>
+    </div>
+    <div class="dialog-body d-flex flex-column gap-4">
+      <input type="hidden" id="editUrlId">
+      <div>
+        <label for="editOriginalUrl" class="form-label">URL Tujuan</label>
+        <input type="url" id="editOriginalUrl" class="form-control" required>
       </div>
-      <div class="dialog-body">
-        <input type="hidden" id="editUrlId" />
-        <div class="mb-3">
-          <label class="form-label">URL Tujuan</label>
-          <input type="text" id="editOriginalUrl" class="form-control" required />
-        </div>
-        <div class="mb-2">
-          <label class="form-label">Waktu Kedaluwarsa (Kosongkan jika permanen)</label>
-          <input type="datetime-local" id="editExpiresAt" class="form-control" />
-        </div>
+      <div>
+        <label for="editExpiresAt" class="form-label">Waktu Kedaluwarsa (Kosongkan jika permanen)</label>
+        <input type="datetime-local" id="editExpiresAt" class="form-control">
       </div>
-      <div class="dialog-footer">
-        <button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Batal</button>
-        <button type="button" id="saveEditBtn" class="btn btn-solid theme-primary">Simpan</button>
-      </div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Batal</button>
+      <button type="button" id="saveEditBtn" class="btn btn-solid theme-primary">Simpan</button>
     </div>
   </dialog>
 
   <!-- Dialog QR Code -->
-  <dialog id="qrModal" class="dialog">
-    <div class="dialog-content text-center" style="max-width: 360px;">
-      <div class="dialog-header">
-        <h5 class="dialog-title">QR Code Link</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
-      </div>
-      <div class="dialog-body py-4">
-        <img id="qrImage" src="" alt="QR Code" class="img-fluid border rounded p-2 mb-3"
-          style="width: 220px; height: 220px;" />
-        <div id="qrLinkText" class="small fw-semibold text-break"></div>
-      </div>
-      <div class="dialog-footer justify-content-center">
-        <a id="downloadQrBtn" href="#" download="qrcode.png" class="btn btn-solid theme-primary">Download PNG</a>
-        <button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Tutup</button>
-      </div>
+  <dialog id="qrModal" class="dialog dialog-sm" aria-labelledby="qrModalLabel">
+    <div class="dialog-header">
+      <h3 id="qrModalLabel" class="dialog-title">QR Code Link</h3>
+      <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Tutup"></button>
+    </div>
+    <div class="dialog-body text-center">
+      <img id="qrImage" src="" alt="QR Code" class="img-fluid border rounded p-2 mb-3">
+      <p id="qrLinkText" class="small fg-3 text-break mb-0"></p>
+    </div>
+    <div class="dialog-footer justify-content-center">
+      <a id="downloadQrBtn" href="#" class="btn btn-solid theme-primary btn-sm">Download PNG</a>
+      <button type="button" class="btn btn-outline theme-secondary btn-sm" data-bs-dismiss="dialog">Tutup</button>
     </div>
   </dialog>
 
   <!-- Dialog Ganti Password -->
-  <dialog id="changePwdModal" class="dialog">
-    <div class="dialog-content" style="max-width: 420px;">
+  <dialog id="changePwdModal" class="dialog" aria-labelledby="changePwdModalLabel">
+    <form id="changePwdForm">
       <div class="dialog-header">
-        <h5 class="dialog-title">Ganti Password</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+        <h3 id="changePwdModalLabel" class="dialog-title">Ganti Password</h3>
+        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Tutup"></button>
       </div>
-      <form id="changePwdForm">
-        <div class="dialog-body">
-          <div class="mb-3">
-            <label class="form-label">Password Lama</label>
-            <input type="password" id="currentPassword" class="form-control" required />
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Password Baru (min. 8 karakter)</label>
-            <input type="password" id="newPassword" class="form-control" minlength="8" required />
-          </div>
-          <div id="changePwdMsg" class="small fw-semibold"></div>
+      <div class="dialog-body d-flex flex-column gap-4">
+        <div>
+          <label for="currentPassword" class="form-label">Password Lama</label>
+          <input
+            type="password"
+            id="currentPassword"
+            class="form-control"
+            autocomplete="current-password"
+            required
+          >
         </div>
-        <div class="dialog-footer">
-          <button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Batal</button>
-          <button type="submit" id="savePwdBtn" class="btn btn-solid theme-primary">Update Password</button>
+        <div>
+          <label for="newPassword" class="form-label">Password Baru (min. 8 karakter)</label>
+          <input
+            type="password"
+            id="newPassword"
+            class="form-control"
+            minlength="8"
+            autocomplete="new-password"
+            required
+          >
         </div>
-      </form>
-    </div>
+        <div id="changePwdMsg" class="small fw-semibold" aria-live="polite"></div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Batal</button>
+        <button type="submit" id="savePwdBtn" class="btn btn-solid theme-primary">Update Password</button>
+      </div>
+    </form>
   </dialog>
 
-
+  <script type="module" src="/js/dashboard.js"></script>
 </body>
-
 </html>
