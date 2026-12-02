@@ -1,3 +1,22 @@
+const UI_CONFIG = {
+  login: {
+    title: 'Login',
+    submitText: 'Masuk',
+    submitClass: 'btn btn-solid theme-primary',
+    toggleText: 'Belum punya akun?',
+    toggleLinkText: 'Daftar di sini',
+    endpoint: '/api/login',
+  },
+  register: {
+    title: 'Daftar Akun Baru',
+    submitText: 'Daftar',
+    submitClass: 'btn btn-solid theme-success',
+    toggleText: 'Sudah punya akun?',
+    toggleLinkText: 'Login di sini',
+    endpoint: '/api/register',
+  },
+};
+
 let isLoginMode = true;
 
 async function checkAlreadyLoggedIn() {
@@ -7,72 +26,79 @@ async function checkAlreadyLoggedIn() {
     if (data.authenticated) {
       window.location.replace('/');
     }
-  } catch {}
+  } catch {
+    // Abaikan jika gagal memeriksa sesi
+  }
 }
 
+async function postJson(url, payload) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json();
+  return { ok: response.ok, data };
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   checkAlreadyLoggedIn();
 
-  const authForm = document.getElementById('auth-form');
-  const formTitle = document.getElementById('form-title');
-  const submitBtn = document.getElementById('submit-btn');
-  const toggleText = document.getElementById('toggle-text');
-  const toggleLink = document.getElementById('toggle-link');
-  const messageBox = document.getElementById('message-box');
+  const el = {
+    form: document.getElementById('auth-form'),
+    title: document.getElementById('form-title'),
+    submitBtn: document.getElementById('submit-btn'),
+    toggleText: document.getElementById('toggle-text'),
+    toggleLink: document.getElementById('toggle-link'),
+    messageBox: document.getElementById('message-box'),
+    username: document.getElementById('username'),
+    password: document.getElementById('password'),
+  };
 
-  function showMessage(text, type = 'danger') {
-    messageBox.textContent = text;
-    messageBox.className = 'alert theme-' + type + ' py-2 small';
-  }
+  const showMessage = (text, type = 'danger') => {
+    el.messageBox.textContent = text;
+    el.messageBox.className = `alert theme-${type} py-2 small`;
+  };
 
-  function hideMessage() {
-    messageBox.className = 'alert d-none py-2 small';
-    messageBox.textContent = '';
-  }
+  const hideMessage = () => {
+    el.messageBox.textContent = '';
+    el.messageBox.className = 'alert d-none py-2 small';
+  };
 
-  toggleLink.addEventListener('click', (e) => {
+  const updateFormMode = () => {
+    const mode = isLoginMode ? UI_CONFIG.login : UI_CONFIG.register;
+    el.title.textContent = mode.title;
+    el.submitBtn.textContent = mode.submitText;
+    el.submitBtn.className = mode.submitClass;
+    el.toggleText.textContent = mode.toggleText;
+    el.toggleLink.textContent = mode.toggleLinkText;
+  };
+
+  el.toggleLink.addEventListener('click', (e) => {
     e.preventDefault();
     isLoginMode = !isLoginMode;
     hideMessage();
-
-    if (isLoginMode) {
-      formTitle.textContent = 'Login';
-      submitBtn.textContent = 'Masuk';
-      submitBtn.className = 'btn btn-solid theme-primary';
-      toggleText.textContent = 'Belum punya akun?';
-      toggleLink.textContent = 'Daftar di sini';
-    } else {
-      formTitle.textContent = 'Daftar Akun Baru';
-      submitBtn.textContent = 'Daftar';
-      submitBtn.className = 'btn btn-solid theme-success';
-      toggleText.textContent = 'Sudah punya akun?';
-      toggleLink.textContent = 'Login di sini';
-    }
+    updateFormMode();
   });
 
-  authForm.addEventListener('submit', async (e) => {
+  el.form.addEventListener('submit', async (e) => {
     e.preventDefault();
     hideMessage();
 
-    const username = document.getElementById('username').value.trim();
-    const password = document.getElementById('password').value;
-    const endpoint = isLoginMode ? '/api/login' : '/api/register';
+    const mode = isLoginMode ? UI_CONFIG.login : UI_CONFIG.register;
+    const payload = {
+      username: el.username.value.trim(),
+      password: el.password.value,
+    };
 
     try {
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Memproses...';
+      el.submitBtn.disabled = true;
+      el.submitBtn.textContent = 'Memproses...';
 
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ username, password })
-      });
+      const { ok, data } = await postJson(mode.endpoint, payload);
 
-      const data = await response.json();
-
-      if (!response.ok) {
+      if (!ok) {
         showMessage(data.error || 'Terjadi kesalahan', 'danger');
         return;
       }
@@ -81,14 +107,14 @@ document.addEventListener('DOMContentLoaded', () => {
         window.location.replace('/');
       } else {
         showMessage(data.message, 'success');
-        authForm.reset();
-        setTimeout(() => toggleLink.click(), 1200);
+        el.form.reset();
+        setTimeout(() => el.toggleLink.click(), 1200);
       }
     } catch {
       showMessage('Gagal terhubung ke server', 'danger');
     } finally {
-      submitBtn.disabled = false;
-      submitBtn.textContent = isLoginMode ? 'Masuk' : 'Daftar';
+      el.submitBtn.disabled = false;
+      el.submitBtn.textContent = mode.submitText;
     }
   });
 });

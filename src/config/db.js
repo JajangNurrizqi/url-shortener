@@ -24,9 +24,13 @@ async function initDB() {
         original_url TEXT NOT NULL,
         clicks INT DEFAULT 0,
         is_active BOOLEAN DEFAULT TRUE,
+        expires_at TIMESTAMPTZ NULL,
         user_id INT REFERENCES users(id) ON DELETE SET NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
+
+    -- Migrasi aman jika tabel urls sudah ada sebelumnya
+    ALTER TABLE urls ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP NULL;
 
     CREATE INDEX IF NOT EXISTS idx_urls_user_id ON urls(user_id);
   `);

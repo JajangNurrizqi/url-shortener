@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { db } = require('../config/db');
 const { authLimiter } = require('../middlewares/limiter');
+const { requireAuthAPI } = require('../middlewares/auth');
 
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -63,11 +64,9 @@ router.post('/register', authLimiter, async (req, res) => {
       message: 'Permintaan pendaftaran diproses. Silakan lanjutkan login jika akun tersedia.'
     });
   } catch (err) {
-    // Jika username/email sudah terdaftar (kode error PostgreSQL 23505),
-    // kembalikan respons 200 & pesan yang IDENTIK untuk mencegah Username Enumeration
     if (err.code === '23505') {
-      return res.status(200).json({
-        message: 'Permintaan pendaftaran diproses. Silakan lanjutkan login jika akun tersedia.'
+      return res.status(409).json({
+        error: 'Username atau email sudah terdaftar. Silakan gunakan yang lain atau langsung login.'
       });
     }
     console.error(err);
@@ -128,6 +127,42 @@ router.post('/login', authLimiter, async (req, res) => {
 router.post('/logout', (req, res) => {
   res.clearCookie('token', { path: '/' });
   return res.json({ message: 'Logout berhasil' });
+});
+
+// ==========================================
+// 5. GANTI PASSWORD
+// ==========================================
+router.patch('/change-password', requireAuthAPI, authLimiter, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+      return res.status(400).json({ error: 'Format input tidak valid' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: 'Password baru minimal 8 karakter' });
+    }
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ error: 'Password baru tidak boleh sama dengan password lama' });
+    }
+
+    const result = await db.query('SELECT password FROM users WHERE id = $1', [req.user.id]);
+    const user = result.rows[0];
+    if (!user) return res.status(404).json({ error: 'User tidak ditemukan' });
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ error: 'Password lama salah' });
+    }
+
+    const hashedNew = await bcrypt.hash(newPassword, 10);
+    await db.query('UPDATE users SET password = $1 WHERE id = $2', [hashedNew, req.user.id]);
+
+    return res.json({ message: 'Password berhasil diperbarui' });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'Gagal memperbarui password' });
+  }
 });
 
 module.exports = router;

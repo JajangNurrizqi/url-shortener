@@ -63,6 +63,19 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Rute API & Redirect
 app.use('/api', authRoutes);
 app.use('/', urlRoutes);
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "https://jsdelivr.net"],
+        styleSrc: ["'self'", "https://jsdelivr.net", "'unsafe-inline'"],
+        connectSrc: ["'self'", "https://jsdelivr.net"],
+        imgSrc: ["'self'", "data:"], // Wajib untuk menampilkan gambar QR Code
+      },
+    },
+  })
+);
 
 let server;
 
