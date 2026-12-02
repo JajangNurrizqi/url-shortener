@@ -1,16 +1,67 @@
-import { Dialog } from 'https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.1/dist/js/bootstrap.bundle.min.js';
+import { Dialog, Toast } from 'https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.1/dist/js/bootstrap.bundle.min.js';
+import { MESSAGES } from './messages.js';
 
 const state = {
   isQuotaFull: false,
   allUrls: [],
+  pendingDeleteId: null,
 };
 
 // --- Helpers ---
+const MAX_TOASTS = 3;
+
+function showToast({ title = 'Notifikasi', message, theme = 'success', delay = 4000, actionEl = null } = {}) {
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+
+  const toastKey = `${title}::${message}`;
+
+  // 1. Deduplikasi: Hapus toast lama jika memiliki judul & pesan yang sama persis
+  const existingSame = container.querySelector(`[data-toast-key="${CSS.escape(toastKey)}"]`);
+  if (existingSame) {
+    Toast.getInstance(existingSame)?.dispose();
+    existingSame.remove();
+  }
+
+  // 2. Batasi jumlah maksimal toast di layar (hapus yang paling tua jika melebihi batas)
+  while (container.children.length >= MAX_TOASTS) {
+    const oldest = container.firstElementChild;
+    Toast.getInstance(oldest)?.dispose();
+    oldest.remove();
+  }
+
+  const toastEl = createEl('div', {
+    className: `toast theme-${theme}`,
+    attrs: {
+      role: 'status',
+      'aria-live': 'polite',
+      'aria-atomic': 'true',
+      'data-toast-key': toastKey,
+    },
+  });
+
+  const header = createEl('div', { className: 'toast-header' });
+  header.append(
+    createEl('strong', { className: 'me-auto', text: title }),
+    createEl('button', {
+      className: 'btn-close',
+      attrs: { type: 'button', 'data-bs-dismiss': 'toast', 'aria-label': 'Tutup' },
+    })
+  );
+
+  const body = createEl('div', { className: 'toast-body d-flex flex-column gap-2' });
+  body.append(createEl('span', { text: message }));
+  if (actionEl) body.append(actionEl);
+
+  toastEl.append(header, body);
+  container.appendChild(toastEl);
+  toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
+
+  new Toast(toastEl, { autohide: true, delay }).show();
+}
+
 async function apiRequest(url, options = {}) {
-  const config = {
-    credentials: 'same-origin',
-    ...options,
-  };
+  const config = { credentials: 'same-origin', ...options };
 
   if (config.body && typeof config.body === 'object') {
     config.headers = { 'Content-Type': 'application/json', ...config.headers };
@@ -40,6 +91,11 @@ function isUrlExpired(expiresAt, now = new Date()) {
   return Boolean(expiresAt && new Date(expiresAt) <= now);
 }
 
+function formatDisplayName(username) {
+  const rawName = username.includes('@') ? username.split('@')[0] : username;
+  return rawName ? rawName[0].toUpperCase() + rawName.slice(1) : 'User';
+}
+
 // --- 1. Autentikasi ---
 async function checkAuth() {
   try {
@@ -66,10 +122,9 @@ async function handleShorten(e) {
 
   const originalUrl = urlInput.value.trim();
   const expiresAt = expiresInput.value ? new Date(expiresInput.value).toISOString() : null;
-
   if (!originalUrl) return;
 
-  resultDiv.textContent = 'Memproses...';
+  resultDiv.textContent = MESSAGES.common.processing;
   shortenBtn.disabled = true;
 
   try {
@@ -81,31 +136,41 @@ async function handleShorten(e) {
     resultDiv.innerHTML = '';
 
     if (ok && data.shortUrl) {
-      const link = createEl('a', {
-        text: data.shortUrl,
-        attrs: { href: data.shortUrl, target: '_blank', rel: 'noopener noreferrer' },
+      const linkAttrs = { href: data.shortUrl, target: '_blank', rel: 'noopener noreferrer' };
+      resultDiv.append('Link Pendek: ', createEl('a', { text: data.shortUrl, attrs: linkAttrs }));
+
+      showToast({
+        title: MESSAGES.shorten.successTitle,
+        message: MESSAGES.shorten.successBody,
+        theme: 'success',
+        delay: 5000,
+        actionEl: createEl('a', { className: 'fw-semibold text-break', text: data.shortUrl, attrs: linkAttrs }),
       });
-      resultDiv.append('Link Pendek: ', link);
 
       urlInput.value = '';
       expiresInput.value = '';
       await loadMyUrls();
     } else {
-      resultDiv.append(createEl('span', { className: 'fg-danger', text: data.error || 'Gagal memendekkan link' }));
+      const errorMsg = data.error || MESSAGES.shorten.failDefault;
+      resultDiv.append(createEl('span', { className: 'fg-danger', text: errorMsg }));
+      showToast({ title: MESSAGES.shorten.failTitle, message: errorMsg, theme: 'danger' });
     }
   } catch {
-    resultDiv.textContent = 'Terjadi kesalahan koneksi';
+    resultDiv.textContent = MESSAGES.common.connectionError;
+    showToast({ title: MESSAGES.shorten.failTitle, message: MESSAGES.common.connectionError, theme: 'danger' });
   } finally {
     shortenBtn.disabled = state.isQuotaFull;
   }
 }
-
 // --- 3. Muat Daftar URL, Profil & Statistik ---
 function updateProfileAndStats(profile = {}, stats = {}) {
   const username = profile.username || 'User';
-  document.getElementById('navUsername').textContent = username;
+  const displayName = formatDisplayName(username);
+  
+  document.getElementById('navUsername').textContent = displayName;
   document.getElementById('profileUsername').textContent = username;
-  document.getElementById('profileAvatar').textContent = username.charAt(0).toUpperCase();
+  document.getElementById('profileAvatar').textContent = displayName.charAt(0);
+
 
   if (profile.createdAt) {
     const joinedDate = new Date(profile.createdAt).toLocaleDateString('id-ID', {
@@ -152,7 +217,7 @@ async function loadMyUrls() {
     updateProfileAndStats(data.profile, data.stats);
     renderUrlTable();
   } catch {
-    tbody.innerHTML = '<tr><td colspan="5" class="text-center fg-danger">Gagal memuat data.</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center fg-danger">${MESSAGES.common.loadFailed}</td></tr>`;
   }
 }
 
@@ -180,9 +245,19 @@ function createUrlRow(urlObj, now) {
     attrs: { type: 'button' },
   });
   btnCopy.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(fullShortUrl);
-    btnCopy.textContent = 'Copied!';
-    setTimeout(() => { btnCopy.textContent = 'Copy'; }, 1500);
+    try {
+      await navigator.clipboard.writeText(fullShortUrl);
+      btnCopy.textContent = 'Copied!';
+      showToast({
+        title: MESSAGES.clipboard.successTitle,
+        message: MESSAGES.clipboard.successBody(fullShortUrl),
+        theme: 'info',
+        delay: 2500,
+      });
+      setTimeout(() => { btnCopy.textContent = 'Copy'; }, 1500);
+    } catch {
+      showToast({ title: MESSAGES.clipboard.failTitle, message: MESSAGES.clipboard.failBody, theme: 'danger' });
+    }
   });
 
   const btnQr = createEl('button', {
@@ -202,11 +277,12 @@ function createUrlRow(urlObj, now) {
       hour: '2-digit',
       minute: '2-digit',
     });
-    const expDiv = createEl('div', {
-      className: `small mt-1 ${expired ? 'fg-danger' : 'fg-3'}`,
-      text: `${expired ? 'Kedaluwarsa: ' : 'Aktif s/d: '}${expStr}`,
-    });
-    tdShort.appendChild(expDiv);
+    tdShort.appendChild(
+      createEl('div', {
+        className: `small mt-1 ${expired ? 'fg-danger' : 'fg-3'}`,
+        text: `${expired ? 'Kedaluwarsa: ' : 'Aktif s/d: '}${expStr}`,
+      })
+    );
   }
 
   // Kolom Original URL
@@ -243,7 +319,7 @@ function createUrlRow(urlObj, now) {
   btnToggle.addEventListener('click', () => toggleUrl(urlObj.id));
 
   const btnDelete = createEl('button', { className: 'btn btn-sm btn-solid theme-danger', text: 'Hapus' });
-  btnDelete.addEventListener('click', () => deleteUrl(urlObj.id));
+  btnDelete.addEventListener('click', () => openDeleteModal(urlObj));
 
   tdAction.append(btnEdit, btnToggle, btnDelete);
   tr.append(tdShort, tdOrig, tdClicks, tdStatus, tdAction);
@@ -272,7 +348,7 @@ function renderUrlTable() {
 
   tbody.innerHTML = '';
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="text-center fg-3">Tidak ada link yang sesuai.</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center fg-3">${MESSAGES.common.emptyList}</td></tr>`;
     return;
   }
 
@@ -280,21 +356,13 @@ function renderUrlTable() {
   filtered.forEach((u) => fragment.appendChild(createUrlRow(u, now)));
   tbody.appendChild(fragment);
 }
-
-// --- 5. Modal QR Code ---
+// --- 5. Dialog QR Code ---
 function openQrModal(shortCode) {
   const fullUrl = `${window.location.origin}/${shortCode}`;
   const canvas = document.createElement('canvas');
 
   window.QrCreator.render(
-    {
-      text: fullUrl,
-      radius: 0.2,
-      ecLevel: 'H',
-      fill: '#000000',
-      background: '#ffffff',
-      size: 300,
-    },
+    { text: fullUrl, radius: 0.2, ecLevel: 'H', fill: '#000000', background: '#ffffff', size: 300 },
     canvas
   );
 
@@ -309,7 +377,7 @@ function openQrModal(shortCode) {
   Dialog.getOrCreateInstance(document.getElementById('qrModal')).show();
 }
 
-// --- 6. Modal Edit URL ---
+// --- 6. Dialog Edit URL ---
 function openEditModal(urlObj) {
   document.getElementById('editUrlId').value = urlObj.id;
   document.getElementById('editOriginalUrl').value = urlObj.original_url;
@@ -329,7 +397,7 @@ async function saveEditUrl() {
   const expiresAt = expInput?.value ? new Date(expInput.value).toISOString() : null;
 
   if (!originalUrl) {
-    alert('URL tidak boleh kosong');
+    showToast({ title: MESSAGES.edit.emptyUrlTitle, message: MESSAGES.edit.emptyUrlBody, theme: 'warning' });
     return;
   }
 
@@ -340,18 +408,19 @@ async function saveEditUrl() {
     });
 
     if (!ok) {
-      alert(data.error || 'Gagal mengedit URL');
+      showToast({ title: MESSAGES.edit.failTitle, message: data.error || MESSAGES.edit.failDefault, theme: 'danger' });
       return;
     }
 
     Dialog.getOrCreateInstance(document.getElementById('editModal')).hide();
+    showToast({ title: MESSAGES.edit.successTitle, message: MESSAGES.edit.successBody, theme: 'success' });
     await loadMyUrls();
   } catch {
-    alert('Terjadi kesalahan koneksi');
+    showToast({ title: MESSAGES.edit.failTitle, message: MESSAGES.edit.connectionError, theme: 'danger' });
   }
 }
 
-// --- 7. Modal Ganti Password ---
+// --- 7. Dialog Ganti Password ---
 function openChangePwdModal() {
   document.getElementById('changePwdForm').reset();
   document.getElementById('changePwdMsg').textContent = '';
@@ -367,7 +436,7 @@ async function handleChangePassword(e) {
 
   saveBtn.disabled = true;
   msgEl.className = 'small fw-semibold fg-3';
-  msgEl.textContent = 'Memproses...';
+  msgEl.textContent = MESSAGES.common.processing;
 
   try {
     const { ok, data } = await apiRequest('/api/change-password', {
@@ -376,40 +445,69 @@ async function handleChangePassword(e) {
     });
 
     if (ok) {
+      const successMsg = data.message || MESSAGES.password.successDefault;
       msgEl.className = 'small fw-semibold fg-success';
-      msgEl.textContent = data.message;
+      msgEl.textContent = successMsg;
+      showToast({ title: MESSAGES.password.successTitle, message: successMsg, theme: 'success' });
       setTimeout(() => {
         Dialog.getOrCreateInstance(document.getElementById('changePwdModal')).hide();
-      }, 1200);
+      }, 800);
     } else {
       msgEl.className = 'small fw-semibold fg-danger';
-      msgEl.textContent = data.error || 'Gagal mengganti password';
+      msgEl.textContent = data.error || MESSAGES.password.failDefault;
     }
   } catch {
     msgEl.className = 'small fw-semibold fg-danger';
-    msgEl.textContent = 'Terjadi kesalahan koneksi';
+    msgEl.textContent = MESSAGES.common.connectionError;
   } finally {
     saveBtn.disabled = false;
   }
 }
 
-// --- 8. Aksi URL & Logout ---
-async function toggleUrl(id) {
+// --- 8. Dialog Konfirmasi Hapus, Toggle & Logout ---
+function openDeleteModal(urlObj) {
+  state.pendingDeleteId = urlObj.id;
+  document.getElementById('deleteShortCodeText').textContent = `/${urlObj.short_code}`;
+  Dialog.getOrCreateInstance(document.getElementById('deleteModal')).show();
+}
+
+async function confirmDeleteUrl() {
+  const id = state.pendingDeleteId;
+  if (!id) return;
+
+  const confirmBtn = document.getElementById('confirmDeleteBtn');
+  confirmBtn.disabled = true;
+
   try {
-    const { ok } = await apiRequest(`/api/urls/${id}/toggle`, { method: 'PATCH' });
-    if (ok) await loadMyUrls();
+    const { ok, data } = await apiRequest(`/api/urls/${id}`, { method: 'DELETE' });
+    Dialog.getOrCreateInstance(document.getElementById('deleteModal')).hide();
+
+    if (ok) {
+      showToast({ title: MESSAGES.delete.successTitle, message: MESSAGES.delete.successBody, theme: 'success' });
+      await loadMyUrls();
+    } else {
+      showToast({ title: MESSAGES.delete.failTitle, message: data.error || MESSAGES.delete.failDefault, theme: 'danger' });
+    }
   } catch {
-    alert('Gagal mengubah status URL');
+    Dialog.getOrCreateInstance(document.getElementById('deleteModal')).hide();
+    showToast({ title: MESSAGES.delete.failTitle, message: MESSAGES.delete.connectionError, theme: 'danger' });
+  } finally {
+    confirmBtn.disabled = false;
+    state.pendingDeleteId = null;
   }
 }
 
-async function deleteUrl(id) {
-  if (!confirm('Yakin ingin menghapus permanen link ini?')) return;
+async function toggleUrl(id) {
   try {
-    const { ok } = await apiRequest(`/api/urls/${id}`, { method: 'DELETE' });
-    if (ok) await loadMyUrls();
+    const { ok, data } = await apiRequest(`/api/urls/${id}/toggle`, { method: 'PATCH' });
+    if (ok) {
+      showToast({ title: MESSAGES.toggle.successTitle, message: MESSAGES.toggle.successBody, theme: 'info', delay: 3000 });
+      await loadMyUrls();
+    } else {
+      showToast({ title: MESSAGES.toggle.failTitle, message: data.error || MESSAGES.toggle.failDefault, theme: 'danger' });
+    }
   } catch {
-    alert('Gagal menghapus URL');
+    showToast({ title: MESSAGES.toggle.failTitle, message: MESSAGES.common.connectionError, theme: 'danger' });
   }
 }
 
@@ -426,6 +524,7 @@ document.addEventListener('DOMContentLoaded', () => {
   checkAuth();
   document.getElementById('shortenForm').addEventListener('submit', handleShorten);
   document.getElementById('saveEditBtn').addEventListener('click', saveEditUrl);
+  document.getElementById('confirmDeleteBtn').addEventListener('click', confirmDeleteUrl);
   document.getElementById('logoutBtn').addEventListener('click', logout);
   document.getElementById('openChangePwdBtn').addEventListener('click', openChangePwdModal);
   document.getElementById('changePwdForm').addEventListener('submit', handleChangePassword);

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
-  
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,6 +12,7 @@
     crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/qr-creator@1.0.0/dist/qr-creator.min.js"></script>
 </head>
+
 <body class="bg-2">
   <!-- Navbar -->
   <header class="navbar navbar-expand-lg theme-primary theme-contrast border-bottom sticky-top">
@@ -30,11 +31,8 @@
         <!-- Kartu Profil -->
         <div class="card shadow-sm">
           <div class="card-body d-flex flex-row align-items-center gap-4">
-            <div
-              id="profileAvatar"
-              class="avatar avatar-lg theme-primary fw-bold flex-shrink-0"
-              aria-hidden="true"
-            >?</div>
+            <div id="profileAvatar" class="avatar avatar-lg theme-primary fw-bold flex-shrink-0" aria-hidden="true">?
+            </div>
             <div class="min-w-0">
               <h2 id="profileUsername" class="h5 mb-1 text-truncate">Memuat profil...</h2>
               <p id="profileJoined" class="small fg-3 mb-3">Bergabung sejak -</p>
@@ -81,13 +79,7 @@
             <form id="shortenForm" class="d-flex flex-column gap-4">
               <div>
                 <label for="urlInput" class="form-label small fg-3">URL Asli</label>
-                <input
-                  type="url"
-                  id="urlInput"
-                  class="form-control"
-                  placeholder="https://contoh.com"
-                  required
-                >
+                <input type="url" id="urlInput" class="form-control" placeholder="https://contoh.com" required>
               </div>
               <div>
                 <label for="expiresInput" class="form-label small fg-3">Waktu Kedaluwarsa (Opsional)</label>
@@ -108,15 +100,10 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
           <h2 id="listHeading" class="h5 mb-0">Daftar Link Saya</h2>
           <div class="d-flex flex-wrap gap-3">
-            <input
-              type="search"
-              id="searchInput"
-              class="form-control form-control-sm"
-              placeholder="Cari kode atau URL..."
-              aria-label="Cari link"
-              style="width: 200px;"
-            >
-            <select id="statusFilter" class="form-control form-control-sm" aria-label="Filter status" style="width: 160px;">
+            <input type="search" id="searchInput" class="form-control form-control-sm"
+              placeholder="Cari kode atau URL..." aria-label="Cari link" style="width: 200px;">
+            <select id="statusFilter" class="form-control form-control-sm" aria-label="Filter status"
+              style="width: 160px;">
               <option value="all">Semua Status</option>
               <option value="active">Aktif</option>
               <option value="inactive">Nonaktif</option>
@@ -196,24 +183,12 @@
       <div class="dialog-body d-flex flex-column gap-4">
         <div>
           <label for="currentPassword" class="form-label">Password Lama</label>
-          <input
-            type="password"
-            id="currentPassword"
-            class="form-control"
-            autocomplete="current-password"
-            required
-          >
+          <input type="password" id="currentPassword" class="form-control" autocomplete="current-password" required>
         </div>
         <div>
           <label for="newPassword" class="form-label">Password Baru (min. 8 karakter)</label>
-          <input
-            type="password"
-            id="newPassword"
-            class="form-control"
-            minlength="8"
-            autocomplete="new-password"
-            required
-          >
+          <input type="password" id="newPassword" class="form-control" minlength="8" autocomplete="new-password"
+            required>
         </div>
         <div id="changePwdMsg" class="small fw-semibold" aria-live="polite"></div>
       </div>
@@ -224,6 +199,26 @@
     </form>
   </dialog>
 
+  <!-- Dialog Konfirmasi Hapus URL -->
+  <dialog id="deleteModal" class="dialog dialog-sm" aria-labelledby="deleteModalLabel">
+    <div class="dialog-header">
+      <h3 id="deleteModalLabel" class="dialog-title">Konfirmasi Hapus</h3>
+      <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Tutup"></button>
+    </div>
+    <div class="dialog-body">
+      <p class="mb-0">Yakin ingin menghapus permanen link <strong id="deleteShortCodeText"></strong>?</p>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Batal</button>
+      <button type="button" id="confirmDeleteBtn" class="btn btn-solid theme-danger">Hapus Permanen</button>
+    </div>
+  </dialog>
+
+
   <script type="module" src="/js/dashboard.js"></script>
+  <!-- Container Notifikasi Toast Bootstrap 6 -->
+  <div id="toastContainer" class="toast-container position-fixed bottom-0 end-0 p-4" aria-live="polite"
+    aria-atomic="true"></div>
 </body>
+
 </html>

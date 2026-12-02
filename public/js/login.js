@@ -1,18 +1,20 @@
+import { MESSAGES } from './messages.js';
+
 const UI_CONFIG = {
   login: {
-    title: 'Login',
-    submitText: 'Masuk',
-    submitClass: 'btn btn-solid theme-primary',
-    toggleText: 'Belum punya akun?',
-    toggleLinkText: 'Daftar di sini',
+    title: MESSAGES.auth.loginTitle,
+    submitText: MESSAGES.auth.loginSubmit,
+    submitClass: 'btn btn-solid theme-primary w-100',
+    toggleText: MESSAGES.auth.loginToggleText,
+    toggleLinkText: MESSAGES.auth.loginToggleLink,
     endpoint: '/api/login',
   },
   register: {
-    title: 'Daftar Akun Baru',
-    submitText: 'Daftar',
-    submitClass: 'btn btn-solid theme-success',
-    toggleText: 'Sudah punya akun?',
-    toggleLinkText: 'Login di sini',
+    title: MESSAGES.auth.registerTitle,
+    submitText: MESSAGES.auth.registerSubmit,
+    submitClass: 'btn btn-solid theme-success w-100',
+    toggleText: MESSAGES.auth.registerToggleText,
+    toggleLinkText: MESSAGES.auth.registerToggleLink,
     endpoint: '/api/register',
   },
 };
@@ -38,7 +40,7 @@ async function postJson(url, payload) {
     credentials: 'same-origin',
     body: JSON.stringify(payload),
   });
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
   return { ok: response.ok, data };
 }
 
@@ -94,24 +96,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       el.submitBtn.disabled = true;
-      el.submitBtn.textContent = 'Memproses...';
+      el.submitBtn.textContent = MESSAGES.common.processing;
 
       const { ok, data } = await postJson(mode.endpoint, payload);
 
       if (!ok) {
-        showMessage(data.error || 'Terjadi kesalahan', 'danger');
+        showMessage(data.error || MESSAGES.auth.failDefault, 'danger');
         return;
       }
 
       if (isLoginMode) {
         window.location.replace('/');
       } else {
-        showMessage(data.message, 'success');
+        showMessage(data.message || MESSAGES.auth.registerSuccessDefault, 'success');
         el.form.reset();
         setTimeout(() => el.toggleLink.click(), 1200);
       }
     } catch {
-      showMessage('Gagal terhubung ke server', 'danger');
+      showMessage(MESSAGES.auth.connectionError, 'danger');
     } finally {
       el.submitBtn.disabled = false;
       el.submitBtn.textContent = mode.submitText;
